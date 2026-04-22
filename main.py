@@ -1,14 +1,14 @@
 import asyncio
 import base64
 import json
-from tracemalloc import stop 
 import websockets
 import os
 from dotenv import load_dotenv
-
+from twilio.rest import Client
 from pharmacy_functions import FUNCTION_MAP
 
 load_dotenv()
+
 
 def sts_connect():
     api_key = os.getenv('DEEPGRAM_API_KEY')
@@ -96,6 +96,7 @@ async def handle_text_message(decoded, twilio_ws, sts_ws, streamsid):
 async def sts_sender(sts_ws, audio_queue):
     print("Sts sender started")
     while True:
+        print("while loop in sts_sender ran")
         # as soon as we have something in the audio queue, send it to deepgram
         chunk = await audio_queue.get()
         await sts_ws.send(chunk)
@@ -133,6 +134,7 @@ async def twilio_receiver(twilio_ws, audio_queue, streamsid_queue):
     inbuffer = bytearray(b"")
     
     async for message in twilio_ws:
+        print('received from twilio', message)
         try:
             data = json.loads(message)
             event = data['event']
@@ -152,7 +154,7 @@ async def twilio_receiver(twilio_ws, audio_queue, streamsid_queue):
                 chunk = base64.b64decode(media['payload'])
                 if media['track'] == 'inbound':
                     inbuffer.extend(chunk)
-            elif event == stop:
+            elif event == "stop":
                 break
             
             while len(inbuffer) >= BUFFER_SIZE:
@@ -183,13 +185,17 @@ async def twilio_handler(twilio_ws):
             ]
         )
         await twilio_ws.close()
-    
+
+
+# Example usage functions
 
 async def main():
-    await websockets.serve(twilio_handler, 'localhost', 5000) #Listens on localhost (127.0.0.1) on port 5000 and Uses twilio_handler as the callback function to handle incoming WebSocket connections
+    await websockets.serve(twilio_handler, 'localhost', 8000) #Listens on localhost (127.0.0.1) on port 5000 and Uses twilio_handler as the callback function to handle incoming WebSocket connections
 
     print("Started server, all hail the king.")
+    
     await asyncio.Future()
     
 if __name__ == "__main__":
     asyncio.run(main())
+    
